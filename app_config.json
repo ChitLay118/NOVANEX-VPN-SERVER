@@ -1,9 +1,9 @@
 {
-  "app_enabled": false,
+  "app_enabled": true,
   "maintenance_title": "ပြုပြင်ထိန်းသိမ်းနေပါသည်",
   "maintenance_message": "ဆာဗာများ အဆင့်မြှင့်တင်နေပါသဖြင့် ခေတ္တစောင့်ဆိုင်းပေးပါ။",
-  "latest_version_code": 2,
-  "latest_version_name": "v2.0.0",
+  "latest_version_code": 3,
+  "latest_version_name": "v3.0.0",
   "force_update": false,
   "update_title": "ဗားရှင်းအသစ် ထွက်ရှိပါပြီ (v2.0.0)",
   "update_message": "ပိုမိုမြန်ဆန်သော ဆာဗာအသစ်များနှင့် ပြင်ဆင်မှုများ ပါဝင်ပါသည်။ Telegram Channel တွင် ဒေါင်းလုဒ်ရယူပါ။",
