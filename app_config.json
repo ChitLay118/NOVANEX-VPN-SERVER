@@ -1,5 +1,5 @@
 {
-  "app_enabled": true,
+  "app_enabled": false,
   "maintenance_title": "ပြုပြင်ထိန်းသိမ်းနေပါသည်",
   "maintenance_message": "ဆာဗာများ အဆင့်မြှင့်တင်နေပါသဖြင့် ခေတ္တစောင့်ဆိုင်းပေးပါ။",
   "latest_version_code": 1,
