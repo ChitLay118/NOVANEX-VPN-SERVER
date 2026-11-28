@@ -1,0 +1,75 @@
+name: Auto Fetch & Group SS Keys by Country
+
+on:
+  schedule:
+    # ၁ နာရီတစ်ကြိမ် အလိုအလျောက် Update လုပ်မည်
+    - cron: '0 * * * *'
+  workflow_dispatch: # ကိုယ်တိုင် ခလုတ်နှိပ်ပြီး ချက်ချင်း Run လို့ရသည်
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-ss:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch, filter, and group ss:// keys by country
+        run: |
+          python3 - << 'EOF'
+          import urllib.request
+          import re
+          from collections import defaultdict
+
+          urls = [
+              "https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt",
+              "https://raw.githubusercontent.com/YawStar/Proxy-Hunter/refs/heads/main/configs/proxy_configs_deduplicated.txt"
+          ]
+
+          seen = set()
+          grouped = defaultdict(list)
+
+          for url in urls:
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      lines = resp.read().decode('utf-8', errors='ignore').splitlines()
+                      for line in lines:
+                          line = line.strip()
+                          if line.startswith("ss://") and line not in seen:
+                              seen.add(line)
+                              # နိုင်ငံကုဒ် (ဥပမာ ss-SG, ss-JP, ss-US) ကို ရှာဖွေခြင်း
+                              match = re.search(r'ss-([A-Z]{2})\b', line)
+                              country = match.group(1) if match else "OTHER"
+                              grouped[country].append(line)
+              except Exception as e:
+                  print(f"Error fetching {url}: {e}")
+
+          # အသုံးများတဲ့ နိုင်ငံတွေကို ထိပ်ဆုံးမှာ ဦးစားပေးစီမည်
+          priority = ["SG", "JP", "HK", "KR", "TW", "US", "GB", "DE", "NL", "FR"]
+          other_countries = sorted([c for c in grouped.keys() if c not in priority and c != "OTHER"])
+          sorted_countries = [c for c in priority if c in grouped] + other_countries
+          if "OTHER" in grouped:
+              sorted_countries.append("OTHER")
+
+          with open("ss_only.txt", "w", encoding="utf-8") as f:
+              for country in sorted_countries:
+                  f.write(f"# ===== {country} ({len(grouped[country])} keys) =====\n")
+                  for key in grouped[country]:
+                      f.write(key + "\n")
+                  f.write("\n")
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add ss_only.txt
+          if ! git diff --staged --quiet; then
+            git commit -m "Auto update grouped ss:// keys"
+            git push
+          else
+            echo "No new changes"
+          fi
