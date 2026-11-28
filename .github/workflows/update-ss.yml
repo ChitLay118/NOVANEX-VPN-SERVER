@@ -1,4 +1,4 @@
-name: Auto Fetch All VPN Configs
+name: Auto Fetch & Categorize VPN Configs
 
 on:
   schedule:
@@ -15,19 +15,57 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch, filter, and deduplicate all supported protocols
+      - name: Fetch, group by protocol & country, and deduplicate
         run: |
           python3 - << 'EOF'
           import urllib.request
+          import urllib.parse
+          import base64
+          import json
+          import re
+          from collections import defaultdict
 
           urls = [
               "https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt",
               "https://raw.githubusercontent.com/YawStar/Proxy-Hunter/refs/heads/main/configs/proxy_configs_deduplicated.txt"
           ]
 
-          prefixes = ("vless://", "vmess://", "trojan://", "ss://", "hysteria://", "hysteria2://", "hy2://", "tuic://")
+          def detect_protocol(line):
+              if line.startswith("vless://"): return "VLESS"
+              if line.startswith("ss://"): return "SHADOWSOCKS"
+              if line.startswith("vmess://"): return "VMESS"
+              if line.startswith("trojan://"): return "TROJAN"
+              if line.startswith(("hysteria://", "hysteria2://", "hy2://", "tuic://")): return "HYSTERIA_TUIC"
+              return None
+
+          def detect_country(line):
+              tag = ""
+              if "#" in line:
+                  tag = urllib.parse.unquote(line.split("#", 1)[1])
+              elif line.startswith("vmess://"):
+                  try:
+                      b64 = line[8:].strip()
+                      b64 += "=" * ((4 - len(b64) % 4) % 4)
+                      data = json.loads(base64.b64decode(b64).decode("utf-8", errors="ignore"))
+                      tag = data.get("ps", "")
+                  except Exception:
+                      pass
+
+              # 1. Flag Emoji မှတစ်ဆင့် နိုင်ငံကုဒ်ရှာခြင်း
+              for i in range(len(tag) - 1):
+                  c1, c2 = ord(tag[i]), ord(tag[i+1])
+                  if 0x1F1E6 <= c1 <= 0x1F1FF and 0x1F1E6 <= c2 <= 0x1F1FF:
+                      return chr(c1 - 0x1F1E6 + 65) + chr(c2 - 0x1F1E6 + 65)
+
+              # 2. စာသားထဲမှ နိုင်ငံကုဒ် (ဥပမာ ss-SG, - US -, vless-JP) ရှာခြင်း
+              m = re.search(r'(?:^|[\s\-\[\(\|])([A-Z]{2})(?:$|[\s\-\]\)\|])', tag)
+              if m and m.group(1) not in ("WS", "IP", "ID", "DB", "TCP", "TLS", "RAW", "PBK", "SID"):
+                  return m.group(1)
+              return "OTHER"
+
           seen = set()
-          valid_lines = []
+          # data[protocol][country] = [lines]
+          data = defaultdict(lambda: defaultdict(list))
 
           for url in urls:
               try:
@@ -36,17 +74,38 @@ jobs:
                       lines = resp.read().decode('utf-8', errors='ignore').splitlines()
                       for line in lines:
                           line = line.strip()
-                          if line.startswith(prefixes) and line not in seen:
+                          proto = detect_protocol(line)
+                          if proto and line not in seen:
                               seen.add(line)
-                              valid_lines.append(line)
+                              country = detect_country(line)
+                              data[proto][country].append(line)
               except Exception as e:
                   print(f"Error fetching {url}: {e}")
+
+          protocol_order = ["VLESS", "SHADOWSOCKS", "VMESS", "TROJAN", "HYSTERIA_TUIC"]
+          priority_countries = ["SG", "JP", "HK", "KR", "TW", "US", "GB", "DE", "NL", "FR"]
 
           with open("all_servers.txt", "w", encoding="utf-8") as f:
               f.write("//profile-title: NOVANEX Free Servers\n")
               f.write("//profile-update-interval: 1\n\n")
-              for key in valid_lines:
-                  f.write(key + "\n")
+
+              for proto in protocol_order:
+                  if proto not in data:
+                      continue
+                  total_proto = sum(len(v) for v in data[proto].values())
+                  f.write(f"# ########## {proto} ({total_proto} keys) ##########\n")
+
+                  countries = data[proto]
+                  other_c = sorted([c for c in countries.keys() if c not in priority_countries and c != "OTHER"])
+                  sorted_c = [c for c in priority_countries if c in countries] + other_c
+                  if "OTHER" in countries:
+                      sorted_c.append("OTHER")
+
+                  for c in sorted_c:
+                      f.write(f"# === {proto} - {c} ({len(countries[c])}) ===\n")
+                      for key in countries[c]:
+                          f.write(key + "\n")
+                  f.write("\n")
           EOF
 
       - name: Commit and push if changed
@@ -55,7 +114,7 @@ jobs:
           git config --local user.name "github-actions[bot]"
           git add all_servers.txt
           if ! git diff --staged --quiet; then
-            git commit -m "Auto update all VPN configs"
+            git commit -m "Auto update categorized VPN configs"
             git push
           else
             echo "No new changes"
