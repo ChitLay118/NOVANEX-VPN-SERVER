@@ -1,0 +1,11 @@
+{
+  "app_enabled": true,
+  "maintenance_title": "ပြုပြင်ထိန်းသိမ်းနေပါသည်",
+  "maintenance_message": "ဆာဗာများ အဆင့်မြှင့်တင်နေပါသဖြင့် ခေတ္တစောင့်ဆိုင်းပေးပါ။",
+  "latest_version_code": 1,
+  "latest_version_name": "v1.0.0-beta.2",
+  "force_update": false,
+  "update_title": "ဗားရှင်းအသစ် ထွက်ရှိပါပြီ (v1.0.1)",
+  "update_message": "ပိုမိုမြန်ဆန်သော ဆာဗာအသစ်များနှင့် ပြင်ဆင်မှုများ ပါဝင်ပါသည်။ Telegram Channel တွင် ဒေါင်းလုဒ်ရယူပါ။",
+  "telegram_url": "https://t.me/novanexvpnapp"
+}
